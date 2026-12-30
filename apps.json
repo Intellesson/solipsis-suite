@@ -1,0 +1,6 @@
+[
+  { "id": "pen", "name": "Pen", "for": "Graphics", "stage": "Beta", "folder": "../Vecta", "data": "solipsis", "library": { "repo": "charliolesen/solipsis-extensions", "folder": "pen" }, "releases": { "repo": "charliolesen/solipsis-releases", "tag": "pen-" } },
+  { "id": "clip", "name": "Clip", "for": "Video", "stage": "Early Access", "folder": "../Video Editor", "data": "videoeditor", "releases": { "repo": "charliolesen/solipsis-releases", "tag": "clip-" } },
+  { "id": "narrative", "name": "Narrative", "for": "Voice", "stage": "Beta", "folder": "../narrative-studio", "releases": { "repo": "charliolesen/solipsis-releases", "tag": "narrative-" } },
+  { "id": "text", "name": "Text", "for": "Writing", "stage": "Early Access", "folder": "../Solipsis Text", "data": "solipsistext", "releases": { "repo": "charliolesen/solipsis-releases", "tag": "text-" } }
+]

@@ -1,0 +1,18 @@
+{
+  "name": "solipsis-hub",
+  "version": "1.0.4",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "Opens the Solipsis apps.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/store.mjs && node test/uninstall.mjs",
+    "dist": "electron-builder --win --publish never --config electron-builder.config.js"
+  },
+  "devDependencies": {
+    "electron": "^43.7.7",
+    "electron-builder": "^26.15.3"
+  },
+  "author": "Intellesson Software"
+}
