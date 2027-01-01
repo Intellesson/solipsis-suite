@@ -1,6 +1,6 @@
 {
   "name": "solipsis-hub",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "license": "GPL-3.0-or-later",
   "description": "Opens the Solipsis apps.",
@@ -8,6 +8,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/store.mjs && node test/uninstall.mjs",
+    "backdoors": "node --no-warnings test/backdoors.mjs",
     "dist": "electron-builder --win --publish never --config electron-builder.config.js"
   },
   "devDependencies": {

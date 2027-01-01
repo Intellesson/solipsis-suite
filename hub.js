@@ -244,5 +244,7 @@ updateAll.addEventListener('click', async () => {
 const refresh = async () => { files = await hub.files(); drawFiles(); };
 hub.apps().then(async (list) => { apps = list; $('#apps').replaceChildren(...apps.map(card)); drawButtons(); await refresh(); });
 hub.onApps((list) => { if (apps.length) { apps = list; drawButtons(); } });
+// Ctrl+A is for a field; nothing else here is to be highlighted.
+addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a' && !e.target.closest('input, textarea')) e.preventDefault(); });
 // Files opened meanwhile.
 addEventListener('focus', () => { refresh(); if (!$('section[data-page="extensions"]').hidden) drawExtensions(); });
