@@ -42,6 +42,15 @@ function versionOf(exe) {
 }
 // Whether a program of one of these names is running.
 const running = (names) => Promise.all(names.map((n) => new Promise((done) => execFile('tasklist', ['/NH', '/FO', 'CSV', '/FI', `IMAGENAME eq ${n}`], { windowsHide: true, timeout: 15000 }, (_e, out) => done(String(out).toLowerCase().includes(`"${n.toLowerCase()}"`)))))).then((l) => l.some(Boolean));
+// Whether a program is open: 'open' with a window, 'hidden' without one (starting, or closing), or ''. The way in for
+// agents (mcp-stdio.js) is the same program with no window, kept running by the agent's own: it isn't the app.
+const OPEN = `$all = @(Get-CimInstance Win32_Process -Filter ("Name='" + $env:OPEN_NAME + ".exe'") -ErrorAction Stop | Where-Object { $_.CommandLine -notmatch 'mcp-stdio\\.js' -and $_.CommandLine -notmatch ' --type=' })
+if (-not $all.Count) { 'none' } elseif (@(Get-Process -Id $all.ProcessId -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }).Count) { 'open' } else { 'hidden' }`;
+const open = async (name) => {
+  if (!await running([`${name}.exe`])) return '';
+  const said = await new Promise((done) => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(OPEN, 'utf16le').toString('base64')], { windowsHide: true, timeout: 20000, env: { ...process.env, OPEN_NAME: name } }, (_e, out) => done(String(out).trim())));
+  return said === 'none' ? '' : said === 'hidden' ? 'hidden' : 'open';   // not known counts as open
+};
 
 // 1.0.0 > 1.0.0-beta.12 > 1.0.0-beta.9.
 function newer(a, b) {
@@ -149,4 +158,4 @@ const uninstall = (exe) => new Promise((done, no) => {
   p.unref();
 });
 
-module.exports = { close, nameOf, uninstall, installed, versionOf, running, newer, pick, latest, keepFor, download, install };
+module.exports = { close, nameOf, uninstall, installed, versionOf, running, open, newer, pick, latest, keepFor, download, install };

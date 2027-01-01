@@ -24,8 +24,9 @@ h1 span { margin-right: -.2em; }
 #update.known[data-state="busy"]::before, #update-all.known[data-state="busy"]::before { width: var(--part); max-width: calc(100% - 20px); animation: none; }
 @keyframes to-and-fro { to { left: calc(70% - 10px); } }
 #update[data-state="ready"], #update-all[data-state="ready"] { background: #2a1836; color: #fff; }
-#update[data-state="ready"]::after, #update-all[data-state="ready"]::after { content: ''; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: #ff4fa3; box-shadow: 0 0 6px 2px #ff4fa3b0; animation: glow 1.6s ease-in-out infinite alternate; }
+#update[data-state="ready"]::after, #update-all[data-state="ready"]::after { content: ''; flex: none; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: #ff4fa3; box-shadow: 0 0 6px 2px #ff4fa3b0; animation: glow 1.6s ease-in-out infinite alternate; }
 @keyframes glow { to { box-shadow: 0 0 10px 4px #ff4fa3; } }
+@media (max-height: 560px) { nav { overflow-y: auto; } nav .code { display: none; } h1 { margin-bottom: 12px; } h1 img { height: 64px; } }
 nav .code { margin: auto 4px 4px; color: #ece9f8; font: 12px/1.5 Consolas, "Cascadia Mono", monospace; }   /* as the website's */
 .code .k { color: #a884f5; }
 .code .p { color: #e65a8c; }
@@ -54,15 +55,14 @@ section[data-page="files"] header { padding-left: 10px; }
 .app .stage { position: absolute; top: 8px; right: 8px; padding: 2px 9px 3px; border: 1px solid currentColor; border-radius: 99px; background: #0b091be0; color: #7fd88f; font-size: 11px; font-weight: 600; }
 .app[data-stage="Beta"] .stage { color: #6fd3ff; }
 .app[data-stage="Early Access"] .stage { color: #f2c35b; }
-.app .about { display: flex; align-items: end; justify-content: space-between; gap: 8px; padding: 12px 12px 12px 14px; }
+.app .about { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; padding: 12px 12px 12px 14px; }
+.app .go { white-space: nowrap; }   /* under the words, so neither is ever in the other's way */
 .app h3 { font-size: 15px; }
 .app p { margin-top: 2px; color: #a59fbd; font-size: 12px; font-weight: 400; }
 .app .standing { margin-top: 5px; padding: 0; background: none; color: #7fd88f; font-size: 11.5px; font-weight: 400; text-align: left; white-space: nowrap; }
 .app .standing[data-standing="update"] { color: #ff6fb5; font-weight: 600; }
 .app .standing:enabled:hover { text-decoration: underline; }
 .app .standing[data-standing="wait"] { color: #a59fbd; }
-.app.waiting .about { flex-wrap: wrap; }
-.app.waiting .go { flex: 1 0 100%; margin-top: 8px; }
 .go { flex: none; padding: 5px 14px; border-radius: 99px; background: #ece9f8; color: #17122b; font-size: 13px; font-weight: 600; }
 .go:hover { background: #fff; }
 .away .go { background: #2f2752; color: #ece9f8; }
@@ -113,6 +113,7 @@ section[data-page="extensions"] > header h2 { padding: 3px 16px 5px; border: 1px
 #sure button { padding: 6px 16px; border-radius: 99px; background: #2f2752; font-weight: 600; }
 #sure .red { background: #ed3533; color: #fff; }
 #sure .red:hover { background: #c72523; }
+body:has(#said:not([hidden])) main { padding-bottom: 76px; }   /* room to scroll what it covers out from under it */
 #said.good { background: #2f2752; }
 ::-webkit-scrollbar { width: 12px; }
 ::-webkit-scrollbar-thumb { background: #342d54; border: 3px solid transparent; background-clip: content-box; border-radius: 99px; }

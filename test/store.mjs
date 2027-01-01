@@ -29,12 +29,13 @@ fs.mkdirSync(local);
 const cs = path.join(dir, 'a.cs'), exe = path.join(dir, 'setup.exe');
 fs.writeFileSync(cs, `using System; using System.IO; using System.Threading; using System.Windows.Forms; class F : Form { protected override bool ShowWithoutActivation { get { return true; } } } class A { [STAThread] static int Main(string[] a) {
   string me = System.Reflection.Assembly.GetExecutingAssembly().Location, to = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA"), "Programs", "Solipsis One");
-  if (Path.GetFileName(me) == "Solipsis One.exe") { File.WriteAllText(Path.Combine(to, "opened.txt"), string.Join(" ", a) + "."); var f = new F { Text = "One", StartPosition = FormStartPosition.Manual, Location = new System.Drawing.Point(9000, 9000), Width = 200, Height = 100 }; string u = Path.Combine(to, "unsaved.txt"), l = Path.Combine(to, "stay.txt");
+  if (a.Length > 0 && a[0].EndsWith("mcp-stdio.js")) { Thread.Sleep(90000); return 0; }
+  if (Path.GetFileName(me) == "Solipsis One.exe") { if (File.Exists(Path.Combine(to, "slow.txt"))) Thread.Sleep(7000); File.WriteAllText(Path.Combine(to, "opened.txt"), string.Join(" ", a) + "."); var f = new F { Text = "One", StartPosition = FormStartPosition.Manual, Location = new System.Drawing.Point(9000, 9000), Width = 200, Height = 100 }; string u = Path.Combine(to, "unsaved.txt"), l = Path.Combine(to, "stay.txt");
     f.FormClosing += (s, e) => { if (File.Exists(u)) { File.Delete(u); File.WriteAllText(Path.Combine(to, "asked.txt"), "1"); e.Cancel = true; } };
     if (!File.Exists(l)) { var t = new System.Windows.Forms.Timer { Interval = 6000 }; t.Tick += (s, e) => { File.Delete(u); Environment.Exit(0); }; t.Start(); } Application.Run(f); return 0; }
   if (Path.GetFileName(me).StartsWith("Uninstall")) { if (string.Join(" ", a) != "/currentuser /S") return 4; Thread.Sleep(800); File.Delete(Path.Combine(to, "Solipsis One.exe")); return 0; }
   if (a.Length != 1 || a[0] != "/S") return 3;
-  Thread.Sleep(1200); Directory.CreateDirectory(Path.Combine(to, "resources")); File.Copy(me, Path.Combine(to, "Solipsis One.exe"), true); string v = Path.Combine(to, "resources", "app.asar"), n = File.Exists(v) ? "2.0.0" : "1.0.0"; string h = "{\\"files\\":{\\"package.json\\":{\\"size\\":19,\\"offset\\":\\"0\\"}}}"; byte[] j = System.Text.Encoding.ASCII.GetBytes(h.PadRight((h.Length + 3) / 4 * 4)); using (var w = new BinaryWriter(File.Create(v))) { w.Write(4); w.Write(j.Length + 8); w.Write(j.Length + 4); w.Write(h.Length); w.Write(j); w.Write(System.Text.Encoding.ASCII.GetBytes("{\\"version\\":\\"" + n + "\\"}")); } return 0; } }`);
+  foreach (var q in System.Diagnostics.Process.GetProcessesByName("Solipsis One")) { q.Kill(); q.WaitForExit(); } Thread.Sleep(1200); Directory.CreateDirectory(Path.Combine(to, "resources")); File.Copy(me, Path.Combine(to, "Solipsis One.exe"), true); string v = Path.Combine(to, "resources", "app.asar"), n = File.Exists(v) ? "2.0.0" : "1.0.0"; string h = "{\\"files\\":{\\"package.json\\":{\\"size\\":19,\\"offset\\":\\"0\\"}}}"; byte[] j = System.Text.Encoding.ASCII.GetBytes(h.PadRight((h.Length + 3) / 4 * 4)); using (var w = new BinaryWriter(File.Create(v))) { w.Write(4); w.Write(j.Length + 8); w.Write(j.Length + 4); w.Write(h.Length); w.Write(j); w.Write(System.Text.Encoding.ASCII.GetBytes("{\\"version\\":\\"" + n + "\\"}")); } return 0; } }`);
 execFileSync(path.join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'), ['/nologo', '/target:winexe', `/out:${exe}`, cs]);
 const bytes = Buffer.concat([fs.readFileSync(exe), Buffer.alloc(3 << 20, 7)]), sha = crypto.createHash('sha256').update(bytes).digest('hex');
 let damaged = false, out = '1.0.0', sent = 0;
@@ -99,10 +100,11 @@ try {
   // Open, with unsaved work, until it is asked to close.
   const at = (f) => path.join(local, 'Programs/Solipsis One', f), isOpen = () => /Solipsis One/.test(execFileSync('tasklist', ['/NH', '/FI', 'IMAGENAME eq Solipsis One.exe']).toString()), shows = (t, ms = 25000) => until(`return ${text('pen')}.textContent === ${JSON.stringify(t)}`, ms), line = `document.querySelector('.app[data-id="pen"] .standing')`;
   for (let i = 0; i < 40 && isOpen(); i++) await wait(200);
-  fs.writeFileSync(at('stay.txt'), ''); fs.writeFileSync(at('unsaved.txt'), ''); fs.rmSync(at('opened.txt'), { force: true });
-  await click('pen'); await started();
+  fs.writeFileSync(at('stay.txt'), ''); fs.writeFileSync(at('unsaved.txt'), ''); fs.writeFileSync(at('slow.txt'), ''); fs.rmSync(at('opened.txt'), { force: true });
+  await click('pen'); await until(`return !document.querySelector('.app[data-id="pen"]').classList.contains('opening')`);
   sent = 0;
   await js(`${line}.click()`);
+  ok('an app still starting isn\'t called open', await shows('One Moment…') && sent === 1, await js(`return ${text('pen')}.textContent`));
   ok('an app that is open is waited for, not closed', await shows('Close and Update') && isOpen() && sent === 1, [await js(`return ${text('pen')}.textContent`), sent]);
   await shot('waiting');
   await js(`${line}.click()`);
@@ -112,9 +114,10 @@ try {
   await shot('waiting-all');
   await click('pen');
   ok('it may ask about unsaved work, and be kept open', await shows('Closing…') && await shows('Close and Update') && fs.existsSync(at('asked.txt')) && isOpen());
-  fs.rmSync(at('stay.txt')); fs.rmSync(at('opened.txt'));
+  fs.rmSync(at('stay.txt')); fs.rmSync(at('opened.txt')); fs.rmSync(at('slow.txt'));
+  const agent = spawn(at('Solipsis One.exe'), ['C:\\x\\mcp-stdio.js'], { stdio: 'ignore' });   // an agent's way in, which outlives the app's window
   await js(`${all}.click()`);
-  ok('then it is closed, updated and opened again', !!await until(`return ${text('pen')}.textContent === 'Installing…'`, 20000) && !!await until(`return ${text('pen')}.textContent === 'Open'`, 20000) && !!await started() && !fs.readdirSync(path.join(dir, 'data/downloads')).length, await said());
+  ok('then it is closed, updated and opened again', !!await until(`return ${text('pen')}.textContent === 'Installing…'`, 20000) && !!await until(`return ${text('pen')}.textContent === 'Open'`, 20000) && !!await started() && agent.exitCode !== null && !fs.readdirSync(path.join(dir, 'data/downloads')).length, await said());
   ok('and Update All is done', await until(`return ${all}.textContent.trim() === 'All Up to Date'`, 30000) && await js(`return ${all}.dataset.state !== 'ready'`), await said());
   // Uninstall: asked first, refused while it is open, and its own uninstaller does it.
   const bin = `document.querySelector('.app[data-id="pen"] .bin')`, prog = path.join(local, 'Programs/Solipsis One'), press = (v) => js(`document.querySelector('#sure button[value="${v}"]').click()`);

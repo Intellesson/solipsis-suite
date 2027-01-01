@@ -45,7 +45,7 @@ const jobs = new Map();      // app id -> { state, part, stop }
 const out = new Map();       // app id -> its newest release, or null while there is none
 const downloads = path.join(app.getPath('userData'), 'downloads');
 const tell = () => { if (win && !win.isDestroyed()) win.webContents.send('apps', list()); };
-// state: 'here', 'none' (nothing to download yet), 'get', 'downloading', 'waiting' (the app is open: Close and Update), 'closing', 'installing' or 'removing'.
+// state: 'here', 'none' (nothing to download yet), 'get', 'downloading', 'waiting' (the app is open: Close and Update), 'closing', 'settling' (starting, closing, or next in turn), 'installing' or 'removing'.
 // The newest version of an installed app that has one, or ''.
 const newerOf = (a) => { const has = here[a.full] && !hasSource(a) && versions[a.id], to = out.get(a.id)?.version; return has && to && store.newer(to, has) ? to : ''; };
 // Under each app here: 'update', 'latest', or '' while that isn't known. One run from its source goes by its package.json.
@@ -83,19 +83,23 @@ async function get(id) {
     if (!release) return 'There is nothing to download yet';
     let told = 0;
     file = await store.download(release, downloads, (n, total) => { job.part = total ? n / total : 0; if (Date.now() - told > 200) { told = Date.now(); tell(); } }, stop.signal);
-    // An app is only closed when the user says so (closeFor), and then asks about unsaved work itself. One that puts an update in by itself as it closes is left to finish.
-    const busy = () => store.running([`${a.full}.exe`, `setup-${release.version}.exe`]);
-    if (here[a.full] && await busy()) {
-      job.state = 'waiting';
-      tell();
-      while (await busy()) { await new Promise((r) => setTimeout(r, 2000)); if (stop.signal.aborted) return ''; }
-      await new Promise((r) => setTimeout(r, 1500));
-      while (await busy()) await new Promise((r) => setTimeout(r, 2000));
-      if (store.versionOf(here[a.full]) === release.version) { done = true; return ''; }
+    // One at a time go in, and never one that is open; one that was open may have put the same version in by itself as it closed.
+    for (;;) {
+      if (here[a.full] && !await free(a, job, release.version)) return '';
+      const before = turn;
+      let over;
+      turn = new Promise((r) => { over = r; });
+      try {
+        if (job.state !== 'installing') { job.state = 'settling'; tell(); }
+        await before;
+        if (here[a.full] && await store.open(a.full) && !job.leftover) continue;
+        if (here[a.full] && store.versionOf(here[a.full]) === release.version) { done = true; return ''; }
+        job.state = 'installing';
+        tell();
+        await store.install(file);
+        break;
+      } finally { over(); }
     }
-    job.state = 'installing';
-    tell();
-    await store.install(file);
     done = true;
     here = { ...here, ...await store.installed([a.full]) };
     if (versions[a.id] && store.versionOf(here[a.full] || '') === versions[a.id]) return 'It didn\'t update';
@@ -107,20 +111,45 @@ async function get(id) {
     jobs.delete(id);
     readVersions();
     tell();
-    if (job.reopen && here[a.full] && !await store.running([`${a.full}.exe`])) open(id);
+    if (job.reopen && here[a.full] && !await store.open(a.full)) open(id);
   }
 }
+// Waits until an installed app isn't open, its card saying how things stand. Only the user closes it (closeFor),
+// and it then asks about unsaved work itself. Resolves to whether to go on, not if the user says Not Now.
+async function free(a, job, version) {
+  const show = (state) => { if (job.state !== state) { job.state = state; tell(); } };
+  for (let hidden = 0, was = false; ; await new Promise((r) => setTimeout(r, 1000))) {
+    if (job.stop.signal.aborted) return false;
+    // Its own update, going in as it closed.
+    if (await store.running([`setup-${version}.exe`])) { was = true; show('installing'); continue; }
+    const now = await store.open(a.full);
+    if (job.stop.signal.aborted) return false;
+    if (!now) { if (!was) return true; was = false; continue; }   // looked at once more: its files are let go a moment later
+    was = true;
+    if (now === 'open') {
+      hidden = 0;
+      if (job.asked && Date.now() - job.asked > 6000) job.asked = 0;   // kept open
+      show(job.asked ? 'closing' : 'waiting');
+      continue;
+    }
+    // No window: it is starting or closing. One that stays so was left behind, and the installer ends it once the user has pressed Close and Update.
+    hidden ||= Date.now();
+    if (job.asked && Date.now() - Math.max(hidden, job.asked) > 30000) { job.leftover = true; return true; }
+    show(job.asked ? 'closing' : Date.now() - hidden > 30000 ? 'waiting' : 'settling');
+  }
+}
+let turn = Promise.resolve();   // the installer at work
 // Close and Update: the open app is asked to close, and opened again once it is updated. If the user keeps
 // it open (Cancel, when it asks about unsaved work), the button can be pressed again.
 async function closeFor(id) {
   const a = apps.find((x) => x.id === id), job = jobs.get(id);
   if (job?.state !== 'waiting') return;
   job.state = 'closing';
+  job.asked = Date.now();
   job.reopen = true;
   tell();
   await store.close(a.full);
-  await new Promise((r) => setTimeout(r, 6000));
-  if (job.state === 'closing') { job.state = 'waiting'; tell(); }
+  job.asked = Date.now();
 }
 // Takes an installed app off the computer. Its user's files and settings stay. Resolves to what went wrong, or ''.
 async function remove(id) {
@@ -130,7 +159,7 @@ async function remove(id) {
   jobs.set(id, job);
   tell();
   try {
-    if (await store.running([`${a.full}.exe`])) return `Close ${a.name} first`;
+    for (let i = 0, now; (now = await store.open(a.full)); i++) { if (now === 'open' || i > 15) return `Close ${a.name} first`; await new Promise((r) => setTimeout(r, 1000)); }
     await store.uninstall(exe);
     return '';
   } catch (err) { return err.message; } finally {
@@ -141,16 +170,14 @@ async function remove(id) {
     tell();
   }
 }
-// Every installed app with a newer version, one after another. Resolves to how many went in and what went wrong.
+// Every installed app with a newer version: all are downloaded at once, open or not, and go in one after another. Resolves to how many went in and what went wrong.
 let updating = null;
 const updateAll = () => (updating ||= (async () => {
   await lookAgain();
-  const wrong = [], due = apps.filter(newerOf), left = [];
-  // Those that are open last, so none waits for them.
-  for (const a of due) if (await store.running([`${a.full}.exe`])) left.push(a); else left.unshift(a);
+  const wrong = [], left = apps.filter(newerOf);
   if (!left.length && apps.some((a) => here[a.full] && a.releases && !out.has(a.id))) wrong.push('Can\'t reach GitHub');
   let done = 0;
-  for (const a of left) { const w = await get(a.id); if (w) wrong.push(`${a.name}: ${w}`); else if (!newerOf(a)) done++; }
+  await Promise.all(left.map(async (a) => { const w = await get(a.id); if (w) wrong.push(`${a.name}: ${w}`); else if (!newerOf(a)) done++; }));
   return { found: left.length, done, wrong };
 })().finally(() => { updating = null; }));
 

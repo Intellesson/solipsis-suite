@@ -45,6 +45,7 @@ function drawButtons() {
     go.disabled = a.state === 'none' || a.state === 'installing';
     if (a.state === 'waiting') { go.textContent = 'Close and Update'; go.title = `${a.name} is open. It asks about unsaved work, and opens again afterwards`; go.setAttribute('aria-label', `Close and update ${a.name}`); }
     if (a.state === 'closing') { go.textContent = 'Closing…'; go.disabled = true; }
+    if (a.state === 'settling') { go.textContent = 'One Moment…'; go.disabled = true; }
     go.closest('.app').querySelector('.bin').hidden = !a.installed || a.state !== 'here';
     // Whether it is up to date; pressing Update Available puts the new version in.
     const line = go.closest('.app').querySelector('.standing');
@@ -54,7 +55,6 @@ function drawButtons() {
     line.disabled = a.standing !== 'update' || a.own;
     if (a.state === 'waiting') { line.hidden = line.disabled = false; line.textContent = 'Not Now'; line.dataset.standing = 'wait'; }
     if (a.state === 'removing') { go.textContent = 'Uninstalling…'; go.disabled = true; }
-    go.closest('.app').classList.toggle('waiting', a.state === 'waiting');
     go.classList.toggle('going', going);
     go.style.setProperty('--part', `${going ? a.part * 100 : 0}%`);
     go.closest('.app').classList.toggle('away', !a.installed && a.state !== 'here');
@@ -202,7 +202,7 @@ setInterval(look, 20000);
 hub.updates.onState(drawUpdate);
 update.addEventListener('click', async () => {
   say('');
-  if (apps.some((a) => ['downloading', 'closing', 'installing', 'removing'].includes(a.state))) { say('An app is still being installed'); return; }
+  if (apps.some((a) => ['downloading', 'closing', 'settling', 'installing', 'removing'].includes(a.state))) { say('An app is still being installed'); return; }
   for (const a of apps) if (a.state === 'waiting') hub.cancel(a.id);
   const ready = update.dataset.state === 'ready';
   pressed = true;
@@ -221,11 +221,11 @@ update.addEventListener('click', async () => {
   } finally { pressed = false; }
 });
 
-// The apps on this computer, one after another. It glows while there is something to put in.
+// The apps on this computer. It glows while there is something to put in.
 let every = false;
 function drawUpdateAll() {
   if (!every) { plain(updateAll, 'Update All Apps', apps.some((a) => a.update)); return; }
-  const a = apps.find((x) => ['downloading', 'waiting', 'closing', 'installing'].includes(x.state));
+  const at = (...states) => apps.find((x) => states.includes(x.state)), a = at('installing') || at('downloading', 'closing', 'settling') || at('waiting');
   if (a?.state === 'waiting') { busy(updateAll, `Close and Update ${a.name}`); updateAll.disabled = false; updateAll.dataset.state = 'ready'; return; }
   if (a) busy(updateAll, `Updating ${a.name}…`, a.state === 'downloading' ? a.part : null);
 }

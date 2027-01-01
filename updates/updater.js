@@ -63,6 +63,11 @@ function createUpdater(o) {
 
   // Each running copy leaves its number here while it runs.
   const running = path.join(o.dir, 'running'), mine = path.join(running, String(process.pid));
+  // One that crashed leaves its number behind, which Windows may have given to another program since.
+  const ours = (pid) => {
+    if (process.platform !== 'win32') return true;
+    try { return require('child_process').execFileSync('tasklist', ['/NH', '/FO', 'CSV', '/FI', `PID eq ${pid}`], { windowsHide: true, timeout: 5000 }).toString().toLowerCase().includes(`"${path.basename(process.execPath).toLowerCase()}"`); } catch { return true; }
+  };
   function others() {
     let n = 0;
     try {
@@ -71,7 +76,8 @@ function createUpdater(o) {
         if (!pid || pid === process.pid) continue;
         // Left from before the computer was last started.
         if (fs.statSync(path.join(running, f)).mtimeMs < Date.now() - os.uptime() * 1000) { fs.rmSync(path.join(running, f), { force: true }); continue; }
-        try { process.kill(pid, 0); n++; } catch (err) { if (err.code === 'EPERM') n++; else fs.rmSync(path.join(running, f), { force: true }); }
+        try { process.kill(pid, 0); } catch (err) { if (err.code !== 'EPERM') { fs.rmSync(path.join(running, f), { force: true }); continue; } }
+        if (ours(pid)) n++; else fs.rmSync(path.join(running, f), { force: true });
       }
     } catch { /* none */ }
     return n;
